@@ -36,12 +36,6 @@ jobs:
         with:
           python-enabled: "true"
 
-  build-for-integration:
-    needs:
-      - quality
-    uses: ./.github/workflows/build.yaml
-    secrets: inherit
-
   build:
     needs:
       - quality
@@ -61,8 +55,27 @@ jobs:
 
   integration-test:
     needs:
-      - build-for-integration
-    uses: ./.github/workflows/integration-test.yaml
+      - build
+    uses: canonical/identity-credentials-workflows/.github/workflows/charm-integration-test.yaml@TLSENG-1206
+    with:
+      workflows-ref: TLSENG-1206
+      artifacts-key: ${{ needs.build.outputs.artifacts-key }}
+      substrate: k8s
+      juju-channels: '["3.6/stable", "4.0/stable"]'
+      juju-channels-allow-failure: '["4.0/stable"]'
+
+  integration-test-arm:
+    needs:
+      - build-arm
+    uses: canonical/identity-credentials-workflows/.github/workflows/charm-integration-test.yaml@TLSENG-1206
+    with:
+      workflows-ref: TLSENG-1206
+      artifacts-key: ${{ needs.build-arm.outputs.artifacts-key }}
+      substrate: k8s
+      arch: arm64
+      runner: '["self-hosted", "linux", "ARM64", "medium", "jammy"]'
+      juju-channels: '["3.6/stable", "4.0/stable"]'
+      juju-channels-allow-failure: '["4.0/stable"]'
 
   publish-charm-amd64:
     needs:
@@ -83,7 +96,7 @@ jobs:
   publish-charm-arm64:
     needs:
       - quality
-      - integration-test
+      - integration-test-arm
       - build-arm
     if: ${{ github.ref_name == 'main' }}
     permissions:
